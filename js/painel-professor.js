@@ -111,12 +111,24 @@ function renderProfessor(main, me) {
         button.addEventListener('click', () => {
             tab = button.dataset.tab
             main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === button)))
+            drawNumbers()
             drawList()
         })
     })
 
     main.querySelector('#filtro').addEventListener('change', (event) => {
         filter = event.target.value
+        drawNumbers()
+        drawList()
+    })
+
+    // Clicar num card de progresso abre o filtro correspondente (clicar de novo limpa)
+    numeros.addEventListener('click', (event) => {
+        const card = event.target.closest('[data-filtro]')
+        if (!card) return
+        filter = filter === card.dataset.filtro ? 'todos' : card.dataset.filtro
+        main.querySelector('#filtro').value = filter
+        drawNumbers()
         drawList()
     })
 
@@ -182,18 +194,28 @@ function renderProfessor(main, me) {
         })
     }
 
-    function drawAll() {
+    // Os números seguem a aba aberta (Alunos ou Membros), igual à lista filtrada
+    function drawNumbers() {
         const members = users.filter((u) => u.member).length
-        const finished = users.filter(finishedAll).length
-        const notStarted = users.filter((u) => journey(u).done === 0).length
-        const ongoing = users.length - finished - notStarted
+        const group = users.filter((u) => (tab === 'membros' ? u.member : !u.member))
+        const finished = group.filter(finishedAll).length
+        const notStarted = group.filter((u) => journey(u).done === 0).length
+        const ongoing = group.length - finished - notStarted
+        const card = (key, value, label) => `
+            <button type="button" class="card stat stat-btn${filter === key ? ' active' : ''}" data-filtro="${key}" aria-pressed="${filter === key}">
+                <strong>${value}</strong><span>${label}</span>
+            </button>`
         numeros.innerHTML = `
             <div class="card stat"><strong>${users.length - members}</strong><span>Alunos</span></div>
             <div class="card stat"><strong>${members}</strong><span>Membros</span></div>
             <div class="card stat"><strong>${lessons.length + tests.length}</strong><span>Aulas (com testes)</span></div>
-            <div class="card stat"><strong>${finished}</strong><span>Concluíram tudo</span></div>
-            <div class="card stat"><strong>${ongoing}</strong><span>Em andamento</span></div>
-            <div class="card stat"><strong>${notStarted}</strong><span>Não começaram</span></div>`
+            ${card('concluiram', finished, 'Concluíram tudo')}
+            ${card('andamento', ongoing, 'Em andamento')}
+            ${card('nao-comecou', notStarted, 'Não começaram')}`
+    }
+
+    function drawAll() {
+        drawNumbers()
         drawList()
     }
 
@@ -222,6 +244,7 @@ function renderProfessor(main, me) {
                 search = ''
                 filter = 'todos'
                 main.querySelector('#filtro').value = 'todos'
+                drawNumbers()
                 drawList()
             })
             return
