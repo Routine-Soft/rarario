@@ -27,7 +27,7 @@ function renderAluno(main, user) {
         <section class="card hero">
             <span class="badge-step">AVANÇAI</span>
             <h1>Olá${firstName ? `, ${firstName}` : ''}! 👋</h1>
-            <p>Ao terminar todas as aulas, você se tornará membro no culto da família. 1º domingo de cada mês.</p>
+            <p>${user.member ? 'Aqui ficam as aulas do Avançai, para consultar quando quiser.' : 'Ao terminar todas as aulas, você se tornará membro no culto da família. 1º domingo de cada mês.'}</p>
             <div id="geral"></div>
         </section>
         <div class="stack" id="modulos">${skeletons(3)}</div>`
@@ -36,7 +36,8 @@ function renderAluno(main, user) {
     const modulos = main.querySelector('#modulos')
 
     const progressOf = (lessonId) => mine.find((p) => refId(p.lessonId) === lessonId)
-    const isDone = (lesson) => isDispensed(user, lesson) || Boolean(progressOf(lesson._id))
+    // Membro já concluiu o Avançai (mesmo quem fez no papel, sem notas aqui)
+    const isDone = (lesson) => Boolean(user.member) || isDispensed(user, lesson) || Boolean(progressOf(lesson._id))
 
     async function load() {
         try {
@@ -64,12 +65,16 @@ function renderAluno(main, user) {
         const visible = lessons
         const groups = groupByModule(visible)
         const tests = catalog.tests ?? []
-        const testsDone = tests.filter((t) => resultOf(user, t.key)).length
+        const testsDone = user.member ? tests.length : tests.filter((t) => resultOf(user, t.key)).length
         // Os testes dos dons contam no total, junto com as aulas
         const total = visible.length + tests.length
         const done = visible.filter(isDone).length + testsDone
-        const start = user.baptized ? firstStartLesson(lessons) : null
-        geral.innerHTML = (total ? progressBar('Seu progresso', done, total) : '') + (start ? `
+        const start = user.baptized && !user.member ? firstStartLesson(lessons) : null
+        geral.innerHTML = (total ? progressBar('Seu progresso', done, total) : '') + (user.member ? `
+            <div class="box info-card" role="note">
+                <span aria-hidden="true">✅</span>
+                <p>Você é membro: o <strong>Avançai está concluído</strong>. As aulas continuam abertas para consulta.</p>
+            </div>` : '') + (start ? `
             <div class="box info-card" role="note">
                 <span aria-hidden="true">💧</span>
                 <p>Como você já é batizado(a), começa pelo <strong>START</strong>, na <strong>aula ${start.number}</strong>. O RESET não precisa fazer.</p>
@@ -138,15 +143,15 @@ function renderAluno(main, user) {
         const dispensed = isDispensed(user, lesson)
         return `
             <li>
-                <button type="button" class="lesson-item ${progress || dispensed ? 'done' : ''}" data-lesson="${lesson._id}">
-                    <span class="lesson-num" aria-hidden="true">${progress || dispensed ? '✓' : lesson.number}</span>
+                <button type="button" class="lesson-item ${isDone(lesson) ? 'done' : ''}" data-lesson="${lesson._id}">
+                    <span class="lesson-num" aria-hidden="true">${isDone(lesson) ? '✓' : lesson.number}</span>
                     <span class="lesson-info">
                         <strong>${escapeHtml(lesson.title)}</strong>
                         <span>${dispensed
                             ? 'Dispensada (batizado) • só leitura'
                             : progress
                             ? `Acertos: ${progress.score}/${progress.totalQuestions}`
-                            : `Aula ${lesson.number} • não iniciada`}</span>
+                            : `Aula ${lesson.number} • ${user.member ? 'concluída' : 'não iniciada'}`}</span>
                     </span>
                     <span class="chevron" aria-hidden="true">❯</span>
                 </button>
@@ -157,13 +162,13 @@ function renderAluno(main, user) {
         const result = resultOf(user, test.key)
         return `
             <li>
-                <button type="button" class="lesson-item ${result ? 'done' : ''}" data-test="${test.key}">
-                    <span class="lesson-num" aria-hidden="true">${result ? '✓' : i + 1}</span>
+                <button type="button" class="lesson-item ${result || user.member ? 'done' : ''}" data-test="${test.key}">
+                    <span class="lesson-num" aria-hidden="true">${result || user.member ? '✓' : i + 1}</span>
                     <span class="lesson-info">
                         <strong>${escapeHtml(test.title)}</strong>
                         <span>${result
                             ? `Mais forte: ${escapeHtml(bestGifts(result))} • ${formatDate(result.completedAt)}`
-                            : `${test.questions.length} perguntas • não iniciado`}</span>
+                            : `${test.questions.length} perguntas • ${user.member ? 'sem resultado no sistema' : 'não iniciado'}`}</span>
                     </span>
                     <span class="chevron" aria-hidden="true">❯</span>
                 </button>

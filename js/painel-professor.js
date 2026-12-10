@@ -57,12 +57,15 @@ function renderProfessor(main, me) {
     // No painel do professor, batizado não tem RESET: ele nem entra na conta
     const skipsReset = (user, lesson) => isDispensed(user, lesson)
 
+    // Membro já concluiu o Avançai (muitos fizeram no papel): conta tudo como
+    // feito, mesmo sem notas no sistema
     function journey(user) {
         const visible = lessons.filter((l) => !skipsReset(user, l))
         const ids = new Set(visible.map((l) => l._id))
         const doneLessons = lessonsDone(user._id).filter((p) => ids.has(refId(p.lessonId))).length
         const doneTests = tests.filter((t) => resultOf(user, t.key)).length
-        return { done: doneLessons + doneTests, total: visible.length + tests.length }
+        const total = visible.length + tests.length
+        return { done: user.member ? total : doneLessons + doneTests, total }
     }
 
     // Uma fatia por aula (e por teste), na ordem da trilha, com a cor do módulo
@@ -72,9 +75,9 @@ function renderProfessor(main, me) {
         const parts = LESSON_MODULES.filter((m) => groups[m]?.length).map((m) => ({
             key: m,
             label: moduleLabel(m),
-            items: groups[m].map((l) => doneIds.has(l._id)),
+            items: groups[m].map((l) => user.member || doneIds.has(l._id)),
         }))
-        if (tests.length) parts.push({ key: 'dons', label: 'TESTES DE DONS', items: tests.map((t) => Boolean(resultOf(user, t.key))) })
+        if (tests.length) parts.push({ key: 'dons', label: 'TESTES DE DONS', items: tests.map((t) => user.member || Boolean(resultOf(user, t.key))) })
         return parts
     }
 
@@ -179,11 +182,13 @@ function renderProfessor(main, me) {
             <button type="button" class="stat-btn" data-filtro="${key}" aria-pressed="${filter === key}">
                 <span>${label}</span><strong>${value}</strong>
             </button>`
+        // Membro já concluiu: na aba Membros não há filtro de progresso
         filtros.innerHTML = `
             ${button('todos', group.length, 'Todos')}
-            ${button('concluiram', finished, 'Concluíram tudo')}
-            ${button('andamento', group.length - finished - notStarted, 'Em andamento')}
-            ${button('nao-comecou', notStarted, 'Não começaram')}
+            ${tab === 'membros' ? '' : `
+                ${button('concluiram', finished, 'Concluíram tudo')}
+                ${button('andamento', group.length - finished - notStarted, 'Em andamento')}
+                ${button('nao-comecou', notStarted, 'Não começaram')}`}
             ${button('batizados', group.filter((u) => u.baptized).length, 'Batizados')}
             ${button('nao-batizados', group.filter((u) => !u.baptized).length, 'Não batizados')}`
     }
@@ -247,7 +252,7 @@ function renderProfessor(main, me) {
                             ${user.status ? `<span class="tag ${user.status === 'Presente' ? 'tag-success' : 'tag-danger'}">${escapeHtml(user.status)}</span>` : ''}
                             ${user.facilitator ? `<span class="tag">🤝 Facilitador: ${escapeHtml(user.facilitator)}</span>` : ''}
                             <span class="tag">💧 ${user.baptized ? 'Batizado' : 'Não batizado'}</span>
-                            <span class="tag tag-accent">📖 ${done} ${done === 1 ? 'aula' : 'aulas'}</span>
+                            <span class="tag tag-accent">${user.member ? '✅ Avançai concluído' : `📖 ${done} ${done === 1 ? 'aula' : 'aulas'}`}</span>
                             ${user.phone ? phoneLink(user.phone) : ''}
                         </span>
                         ${trilha.total ? trailBar(user, trilha) : ''}
@@ -316,15 +321,16 @@ function renderProfessor(main, me) {
                     ${teamHtml(user)}` : ''}
 
                 <div class="section-title">📊 Progresso por módulo</div>
+                ${user.member ? '<p class="muted">✅ É membro: o Avançai está concluído. Acertos e dons só aparecem para o que foi feito no sistema.</p>' : ''}
                 <div class="box">
                     ${LESSON_MODULES.filter((m) => groups[m]?.length).map((m) => progressBar(
                         moduleLabel(m),
-                        (groups[m] ?? []).filter((l) => doneIds.has(l._id)).length,
+                        (groups[m] ?? []).filter((l) => user.member || doneIds.has(l._id)).length,
                         (groups[m] ?? []).length,
                     )).join('')}
                     ${tests.length ? progressBar(
                         'TESTES DE DONS',
-                        tests.filter((t) => resultOf(user, t.key)).length,
+                        user.member ? tests.length : tests.filter((t) => resultOf(user, t.key)).length,
                         tests.length,
                     ) : ''}
                 </div>
@@ -339,7 +345,7 @@ function renderProfessor(main, me) {
                                 return `
                                     <li>
                                         <span>${escapeHtml(t.title)}</span>
-                                        <b class="wrap">${result ? `⭐ ${escapeHtml(bestGifts(result))}` : 'Não fez'}</b>
+                                        <b class="wrap">${result ? `⭐ ${escapeHtml(bestGifts(result))}` : user.member ? 'Sem resultado no sistema' : 'Não fez'}</b>
                                     </li>`
                             }).join('')}
                         </ul>

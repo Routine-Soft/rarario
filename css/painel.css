@@ -724,6 +724,8 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4
     transition: transform 0.15s ease, background 0.2s ease;
 }
 .stat-btn:hover { transform: translateY(-1px); }
+/* Só três botões (aba Membros): "Todos" ocupa a linha inteira */
+.stat-btn:first-child:nth-last-child(3) { grid-column: 1 / -1; }
 .stat-btn:active { transform: scale(0.97); }
 .stat-btn strong { font-size: 1.05rem; font-weight: 800; color: var(--accent); }
 .stat-btn[aria-pressed="true"] { background: var(--accent-grad); border-color: transparent; color: var(--on-accent); box-shadow: 0 4px 12px var(--accent-glow); }
