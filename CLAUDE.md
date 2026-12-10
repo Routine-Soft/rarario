@@ -27,8 +27,11 @@ Toda página nova segue o molde de `pages/curadaalma.html` / `css/curadaalma.css
 - Acesso (espelha o app): painel sem login manda para `pages/entrar.html?voltar=<painel>` (Entrar / Continuar com Google / Criar conta), que volta para o painel depois. Conta sem igreja (nova pelo Google) passa antes por `criar-conta.html?completar=1`.
 - Google: Google Identity Services com o client ID "Aplicativo da Web" do raraapp (o backend já aceita em `GOOGLE_CLIENT_IDS`). Cada domínio do site precisa estar em "Origens JavaScript autorizadas" desse client no Google Cloud.
 - Trilha do aluno = aulas + os 2 Testes dos Dons (por último, contam no total). Batizado vê o RESET esmaecido: abre a aula (professores dão aula por ele), mas não responde o questionário; o módulo conta no total dos dois grupos e, para o batizado, já vem como feito (`isDispensed` em `lesson.utils.js`), e um card avisa que ele começa pelo START (`firstStartLesson`).
+- O site é só da **Comunhão RARA Rio**: a igreja é fixa (`CHURCH` em `js/user/user.api.js`), sem seletor no painel nem no cadastro.
 - Cor de destaque: verde (o mesmo do Avançai, `#16a34a`). Temas escuro (padrão), claro, rosa e "sistema", escolhidos no topo.
 - Professor = cargos do "Avançai Liderança" do app (`super_admin`, `pastor_local`, `secretaria_igreja`, `avancai_lider`, `avancai_equipe`). As regras de verdade ficam no backend; o site só espelha o que o app faz (`lib/components/lesson/` no raraapp).
+- Quem está na equipe do Avançai (`avancai_equipe`) tem poder total no sistema de aulas, igual ao líder: editar aulas (`js/lesson/lesson.admin.js`), editar status/facilitador/convite/batizado, excluir cadastro e tornar membro. Montar a equipe continua só do líder, pastor local, secretaria e super_admin.
+- Em `localhost` o site usa o rara-backend local (porta 8081), não o de produção.
 
 ## QR Codes (`pages/qrcode.html` e `pages/qrcode-christiangroup.html`)
 

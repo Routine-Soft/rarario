@@ -3,7 +3,11 @@
 // (espelha lesson_teacher_page.dart e student_detail_dialog.dart).
 import { mountPanel } from './shared/painel.js'
 import { lessonApi } from './lesson/lesson.api.js'
-import { userApi, isTeacher, isSuperAdmin, canManageAvancaiTeam, isAvancaiTeam, whatsAppUrl } from './user/user.api.js'
+import {
+    userApi, isTeacher, isSuperAdmin, canManageAvancaiTeam, isAvancaiTeam, canEditLessons, canDeleteUsers,
+    whatsAppUrl, STATUSES, INVITATIONS, NO_FACILITATOR, CHURCH,
+} from './user/user.api.js'
+import { openLessonAdmin } from './lesson/lesson.admin.js'
 import { LESSON_MODULES, isDispensed, moduleLabel, groupByModule, refId } from './lesson/lesson.utils.js'
 import { giftTestApi, resultOf, bestGifts } from './gift/gift.api.js'
 import {
@@ -26,37 +30,25 @@ function renderProfessor(main, me) {
     let tab = 'alunos' // 'alunos' | 'membros'
     let search = ''
     let filter = 'todos' // 'todos' | 'concluiram' | 'andamento' | 'nao-comecou'
-    let churchId = me.churchId ?? ''
 
     main.innerHTML = `
-        ${isSuperAdmin(me) ? `
-            <div class="field">
-                <label for="igreja">Igreja</label>
-                <select class="input" id="igreja"><option value="">Carregando igrejas...</option></select>
-            </div>` : ''}
-        <div class="stats" id="numeros"></div>
+        <div class="card report" id="relatorio" aria-label="Totais"></div>
+        ${canEditLessons(me) ? '<button type="button" class="btn btn-outline" id="aulas" disabled>📚 Editar aulas</button>' : ''}
         <div class="filters">
             <div class="tabs" role="tablist" aria-label="Filtrar pessoas">
                 <button type="button" class="tab" role="tab" data-tab="alunos" aria-selected="true">🎓 Alunos</button>
                 <button type="button" class="tab" role="tab" data-tab="membros" aria-selected="false">🛡️ Membros</button>
             </div>
+            <div class="stats" id="filtros" role="group" aria-label="Filtrar por progresso"></div>
             <div class="search-wrap">
                 <label class="sr-only" for="busca">Buscar por nome, e-mail ou telefone</label>
                 <input class="input" id="busca" type="search" placeholder="Buscar por nome, e-mail ou telefone" autocomplete="off">
             </div>
         </div>
-        <div class="field">
-            <label class="sr-only" for="filtro">Filtrar por progresso</label>
-            <select class="input" id="filtro">
-                <option value="todos">Todos (qualquer progresso)</option>
-                <option value="concluiram">✅ Concluíram todas as aulas</option>
-                <option value="andamento">📖 Em andamento</option>
-                <option value="nao-comecou">⏳ Ainda não começaram</option>
-            </select>
-        </div>
         <div class="people" id="lista">${skeletons(4)}</div>`
 
-    const numeros = main.querySelector('#numeros')
+    const relatorio = main.querySelector('#relatorio')
+    const filtros = main.querySelector('#filtros')
     const lista = main.querySelector('#lista')
 
     const lessonsDone = (userId) => progresses.filter((p) => refId(p.userId) === userId)
@@ -110,24 +102,18 @@ function renderProfessor(main, me) {
     main.querySelectorAll('[data-tab]').forEach((button) => {
         button.addEventListener('click', () => {
             tab = button.dataset.tab
+            // Trocar de aba mostra todo mundo dela: o filtro de progresso não fica escondendo gente
+            filter = 'todos'
             main.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === button)))
             drawNumbers()
             drawList()
         })
     })
 
-    main.querySelector('#filtro').addEventListener('change', (event) => {
-        filter = event.target.value
-        drawNumbers()
-        drawList()
-    })
-
-    // Clicar num card de progresso abre o filtro correspondente (clicar de novo limpa)
-    numeros.addEventListener('click', (event) => {
-        const card = event.target.closest('[data-filtro]')
-        if (!card) return
-        filter = filter === card.dataset.filtro ? 'todos' : card.dataset.filtro
-        main.querySelector('#filtro').value = filter
+    filtros.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-filtro]')
+        if (!button) return
+        filter = button.dataset.filtro
         drawNumbers()
         drawList()
     })
@@ -137,44 +123,24 @@ function renderProfessor(main, me) {
         drawList()
     })
 
-    // Super admin escolhe a igreja (os demais veem só a própria)
-    const igreja = main.querySelector('#igreja')
-    if (igreja) {
-        userApi.getChurches()
-            .then((churches) => {
-                igreja.innerHTML = `
-                    <option value="">Todas as igrejas</option>
-                    ${churches.map((c) => `<option value="${c._id}" ${c._id === churchId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}`
-            })
-            .catch(() => {
-                igreja.innerHTML = '<option value="">Todas as igrejas</option>'
-            })
-        igreja.addEventListener('change', () => {
-            churchId = igreja.value
-            lista.innerHTML = skeletons(4)
-            loadUsers()
-        })
-    }
+    const aulas = main.querySelector('#aulas')
+    aulas?.addEventListener('click', () => openLessonAdmin(() => lessons, (next) => {
+        lessons = next
+        drawAll()
+    }))
 
     async function load() {
         try {
             let catalog
             ;[users, lessons, progresses, catalog] = await Promise.all([
-                userApi.getAll(isSuperAdmin(me) ? churchId : undefined),
+                // o super_admin veria todas as igrejas; os demais já veem só a própria
+                userApi.getAll(isSuperAdmin(me) ? CHURCH.id : undefined),
                 lessonApi.getAll(),
                 lessonApi.getAllProgress(),
                 giftTestApi.getCatalog(),
             ])
             tests = catalog.tests ?? []
-            drawAll()
-        } catch (error) {
-            showError(error)
-        }
-    }
-
-    async function loadUsers() {
-        try {
-            users = await userApi.getAll(churchId)
+            if (aulas) aulas.disabled = false
             drawAll()
         } catch (error) {
             showError(error)
@@ -182,7 +148,8 @@ function renderProfessor(main, me) {
     }
 
     function showError(error) {
-        numeros.innerHTML = ''
+        relatorio.innerHTML = ''
+        filtros.innerHTML = ''
         lista.innerHTML = emptyState({
             icon: '⚠️',
             message: error.message,
@@ -194,27 +161,40 @@ function renderProfessor(main, me) {
         })
     }
 
-    // Os números seguem a aba aberta (Alunos ou Membros), igual à lista filtrada
+    // Em cima, o relatório (só leitura); embaixo, os botões que filtram a aba aberta
     function drawNumbers() {
         const members = users.filter((u) => u.member).length
+        const baptized = users.filter((u) => u.baptized).length
         const group = users.filter((u) => (tab === 'membros' ? u.member : !u.member))
         const finished = group.filter(finishedAll).length
         const notStarted = group.filter((u) => journey(u).done === 0).length
-        const ongoing = group.length - finished - notStarted
-        const card = (key, value, label) => `
-            <button type="button" class="card stat stat-btn${filter === key ? ' active' : ''}" data-filtro="${key}" aria-pressed="${filter === key}">
-                <strong>${value}</strong><span>${label}</span>
+        const total = (value, label) => `<div><strong>${value}</strong><span>${label}</span></div>`
+        relatorio.innerHTML = `
+            ${total(users.length - members, 'Total de alunos')}
+            ${total(members, 'Total de membros')}
+            ${total(lessons.length + tests.length, 'Total de aulas')}
+            ${total(baptized, 'Batizados')}
+            ${total(users.length - baptized, 'Não batizados')}`
+        const button = (key, value, label) => `
+            <button type="button" class="stat-btn" data-filtro="${key}" aria-pressed="${filter === key}">
+                <span>${label}</span><strong>${value}</strong>
             </button>`
-        numeros.innerHTML = `
-            <div class="card stat"><strong>${users.length - members}</strong><span>Alunos</span></div>
-            <div class="card stat"><strong>${members}</strong><span>Membros</span></div>
-            <div class="card stat"><strong>${lessons.length + tests.length}</strong><span>Aulas (com testes)</span></div>
-            ${card('concluiram', finished, 'Concluíram tudo')}
-            ${card('andamento', ongoing, 'Em andamento')}
-            ${card('nao-comecou', notStarted, 'Não começaram')}`
+        filtros.innerHTML = `
+            ${button('todos', group.length, 'Todos')}
+            ${button('concluiram', finished, 'Concluíram tudo')}
+            ${button('andamento', group.length - finished - notStarted, 'Em andamento')}
+            ${button('nao-comecou', notStarted, 'Não começaram')}`
     }
 
     function drawAll() {
+        drawNumbers()
+        drawList()
+    }
+
+    function clearFilters() {
+        main.querySelector('#busca').value = ''
+        search = ''
+        filter = 'todos'
         drawNumbers()
         drawList()
     }
@@ -239,14 +219,7 @@ function renderProfessor(main, me) {
                     : tab === 'membros' ? 'Nenhum membro encontrado.' : 'Nenhum aluno encontrado.',
                 action: search || filter !== 'todos' ? '<button class="btn btn-outline" id="limpar">Limpar filtros</button>' : '',
             })
-            lista.querySelector('#limpar')?.addEventListener('click', () => {
-                main.querySelector('#busca').value = ''
-                search = ''
-                filter = 'todos'
-                main.querySelector('#filtro').value = 'todos'
-                drawNumbers()
-                drawList()
-            })
+            lista.querySelector('#limpar')?.addEventListener('click', clearFilters)
             return
         }
 
@@ -306,8 +279,10 @@ function renderProfessor(main, me) {
         dialog.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dialog.close()))
 
         const body = dialog.querySelector('.sheet-body')
-        let mode = 'view' // 'view' | 'date' | 'confirm-remove' | 'confirm-team'
+        let mode = 'view' // 'view' | 'date' | 'confirm-remove' | 'confirm-team' | 'confirm-delete'
         let saving = false
+        // O que está sendo editado na integração (sobrevive aos redesenhos)
+        let draft = integrationOf(users.find((u) => u._id === userId))
 
         function draw() {
             const user = users.find((u) => u._id === userId)
@@ -324,10 +299,10 @@ function renderProfessor(main, me) {
                     <div class="detail-row"><span>Telefone</span>${user.phone ? phoneLink(user.phone) : '<strong>—</strong>'}</div>
                     ${row('Gênero', user.gender)}
                     ${row('Nascimento', formatDate(user.birthdate))}
-                    ${row('Batizado', user.baptized ? 'Sim' : 'Não')}
-                    ${row('Status', user.status)}
-                    ${row('Facilitador', user.facilitator)}
                 </div>
+
+                <div class="section-title">📝 Acompanhamento</div>
+                ${integrationHtml()}
 
                 <div class="section-title">🛡️ Membro</div>
                 ${membershipHtml(user)}
@@ -380,10 +355,112 @@ function renderProfessor(main, me) {
                                         <b>${p.score}/${p.totalQuestions}</b>
                                     </li>`).join('')}
                         </ul>
-                    </div>` : ''}`
+                    </div>` : ''}
+
+                ${canDeleteUsers(me) && user._id !== me._id ? `
+                    <div class="section-title">🗑️ Excluir cadastro</div>
+                    ${deleteHtml(user)}` : ''}`
 
             bindMembership(user)
+            bindIntegration(user)
             fillProgress(body)
+        }
+
+        function integrationHtml() {
+            const options = (list, current) => `
+                ${list.includes(current) ? '' : '<option value="" selected>Não informado</option>'}
+                ${list.map((v) => `<option ${v === current ? 'selected' : ''}>${v}</option>`).join('')}`
+            // Sugestões: os nomes já usados como facilitador
+            const names = [...new Set(users.map((u) => u.facilitator).filter((n) => n && n !== NO_FACILITATOR))].sort()
+            return `
+                <div class="box">
+                    <div class="field">
+                        <label for="ficha-status">Status</label>
+                        <select class="input" id="ficha-status" data-draft="status">${options(STATUSES, draft.status)}</select>
+                    </div>
+                    <div class="field">
+                        <label for="ficha-facilitador">Facilitador</label>
+                        <input class="input" id="ficha-facilitador" data-draft="facilitator" list="facilitadores"
+                            value="${escapeHtml(draft.facilitator)}" placeholder="Nome do facilitador" autocomplete="off">
+                        <datalist id="facilitadores">${names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join('')}</datalist>
+                    </div>
+                    <div class="field">
+                        <label for="ficha-convite">Convite da Graça</label>
+                        <select class="input" id="ficha-convite" data-draft="invitationofgrace">${options(INVITATIONS, draft.invitationofgrace)}</select>
+                    </div>
+                    <div class="field">
+                        <label for="ficha-batizado">Batizado</label>
+                        <select class="input" id="ficha-batizado" data-draft="baptized">
+                            <option value="" ${draft.baptized ? '' : 'selected'}>Não</option>
+                            <option value="sim" ${draft.baptized ? 'selected' : ''}>Sim</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="salvar-ficha" ${saving ? 'disabled' : ''}>
+                        ${saving ? 'Salvando...' : 'Salvar'}</button>
+                </div>`
+        }
+
+        function bindIntegration(user) {
+            body.querySelectorAll('[data-draft]').forEach((input) => {
+                input.addEventListener('input', () => {
+                    const key = input.dataset.draft
+                    draft[key] = key === 'baptized' ? input.value === 'sim' : input.value
+                })
+            })
+            body.querySelector('#salvar-ficha').addEventListener('click', async () => {
+                const fields = { baptized: draft.baptized, facilitator: draft.facilitator.trim() || NO_FACILITATOR }
+                if (draft.status) fields.status = draft.status
+                if (draft.invitationofgrace) fields.invitationofgrace = draft.invitationofgrace
+                saving = true
+                draw()
+                try {
+                    const updated = await userApi.patchIntegration(user._id, fields)
+                    users = users.map((u) => (u._id === updated._id ? updated : u))
+                    draft = integrationOf(updated)
+                    toast('Dados salvos')
+                    drawAll()
+                } catch (error) {
+                    toast(error.message, 'error')
+                } finally {
+                    saving = false
+                    if (dialog.open) draw()
+                }
+            })
+            const on = (id, fn) => body.querySelector(`#${id}`)?.addEventListener('click', fn)
+            on('excluir', () => {
+                mode = 'confirm-delete'
+                draw()
+            })
+            on('confirmar-excluir', async () => {
+                saving = true
+                draw()
+                try {
+                    await userApi.delete(user._id)
+                    users = users.filter((u) => u._id !== user._id)
+                    progresses = progresses.filter((p) => refId(p.userId) !== user._id)
+                    dialog.close()
+                    toast(`${user.name} foi excluído(a)`)
+                    drawAll()
+                } catch (error) {
+                    toast(error.message, 'error')
+                    saving = false
+                    mode = 'view'
+                    draw()
+                }
+            })
+        }
+
+        function deleteHtml(user) {
+            return `
+                <div class="box">
+                    <p class="muted">Apaga o cadastro de ${escapeHtml(user.name || 'a pessoa')} no app e no site, junto com o progresso nas aulas e os pedidos de Cura. Não dá para desfazer.</p>
+                    ${mode === 'confirm-delete' ? `
+                        <div class="inline-confirm">
+                            <span>Excluir?</span>
+                            <button type="button" class="icon-btn" id="confirmar-excluir" aria-label="Confirmar exclusão" ${saving ? 'disabled' : ''}>${saving ? '…' : '✓'}</button>
+                            <button type="button" class="icon-btn" id="cancelar" aria-label="Cancelar" ${saving ? 'disabled' : ''}>✗</button>
+                        </div>` : '<button type="button" class="btn btn-danger-outline btn-sm" id="excluir">Excluir cadastro</button>'}
+                </div>`
         }
 
         function membershipHtml(user) {
@@ -517,6 +594,13 @@ function renderProfessor(main, me) {
 
     load()
 }
+
+const integrationOf = (user) => ({
+    status: user.status ?? '',
+    facilitator: user.facilitator && user.facilitator !== NO_FACILITATOR ? user.facilitator : '',
+    invitationofgrace: user.invitationofgrace ?? '',
+    baptized: Boolean(user.baptized),
+})
 
 // Nomes curtos para a legenda da barra
 const SHORT = { historia: 'HIST.', reset: 'RESET', start: 'START', cdv: 'CDV', dons: 'DONS' }

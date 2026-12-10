@@ -3,7 +3,10 @@
 // do envelope { success, data, message }.
 import { getSession, updateSession, clearSession } from './session.js'
 
-export const API_URL = 'https://rara.cestsegtrabalho.com.br/api'
+// No computador (localhost) usa o rara-backend rodando aqui, para testar antes de publicar
+export const API_URL = ['localhost', '127.0.0.1'].includes(location.hostname)
+    ? 'http://localhost:8081/api'
+    : 'https://rara.cestsegtrabalho.com.br/api'
 
 // Mensagens do backend que ainda vêm em inglês
 const TRADUCOES = {

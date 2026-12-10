@@ -292,6 +292,17 @@ a { color: var(--accent); }
 }
 
 .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+textarea.input { resize: vertical; line-height: 1.5; font-family: inherit; color: inherit; }
+select.input option { background: var(--dialog-bg); color: var(--text); }
+
+/* Editar aulas */
+.lesson-row, .option-row { display: flex; align-items: center; gap: 8px; }
+.lesson-row > span:first-child { flex: 1; min-width: 0; font-size: 0.9rem; line-height: 1.4; overflow-wrap: anywhere; }
+.lesson-row small { display: block; color: var(--text-muted); font-size: 0.75rem; }
+.lesson-actions { display: flex; gap: 6px; }
+.option-row .input { flex: 1; min-width: 0; }
+.option-row input[type="radio"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.sheet-body .stack:empty { display: none; }
 
 /* Senha com botão de olho */
 .password-wrap { position: relative; }
@@ -693,21 +704,30 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4
 /* ===================================================
    PROFESSOR: números, abas, lista de pessoas
    =================================================== */
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* Relatório: só números, sem cara de botão */
+.report { flex-direction: row; flex-wrap: wrap; gap: 14px 0; padding: 16px 8px; text-align: center; }
+.report div { flex: 1 0 33%; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0 6px; }
+.report div:nth-child(n+4) { flex-basis: 50%; padding-top: 12px; border-top: 1px solid var(--glass-border); }
+.report div:not(:nth-child(1), :nth-child(4)) { border-left: 1px solid var(--glass-border); }
+.report strong { font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
+.report span { font-size: 0.72rem; line-height: 1.3; color: var(--text-muted); font-weight: 600; }
 
-.stat {
-    padding: 8px 6px;
-    gap: 0;
-    text-align: center;
-    border-radius: 14px;
+/* Botões de filtro */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 52px; padding: 8px 14px;
+    border-radius: 14px; border: 1px solid var(--glass-border);
+    background: var(--glass-bg-strong); color: var(--text);
+    box-shadow: var(--shadow); cursor: pointer;
+    font: inherit; font-size: 0.82rem; font-weight: 600; line-height: 1.25; text-align: left;
+    transition: transform 0.15s ease, background 0.2s ease;
 }
-
-.stat-btn { font: inherit; color: inherit; width: 100%; cursor: pointer; border: 1px solid var(--border, transparent); transition: transform 0.15s, box-shadow 0.15s; }
 .stat-btn:hover { transform: translateY(-1px); }
-.stat-btn.active { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-.stat strong { font-size: 1.2rem; font-weight: 800; color: var(--accent); line-height: 1.2; }
-.stat span { font-size: 0.66rem; line-height: 1.2; color: var(--text-muted); font-weight: 600; }
+.stat-btn:active { transform: scale(0.97); }
+.stat-btn strong { font-size: 1.05rem; font-weight: 800; color: var(--accent); }
+.stat-btn[aria-pressed="true"] { background: var(--accent-grad); border-color: transparent; color: var(--on-accent); box-shadow: 0 4px 12px var(--accent-glow); }
+.stat-btn[aria-pressed="true"] strong { color: var(--on-accent); }
 
 .tabs {
     display: grid;
@@ -984,8 +1004,6 @@ select.input option { background: var(--dialog-bg); color: var(--text); }
     body { padding: 16px 16px 40px; }
     .card { padding: 16px; border-radius: 20px; }
     .hero h1 { font-size: 1.35rem; }
-    .stat { padding: 8px 4px; }
-    .stat strong { font-size: 1.1rem; }
     .theme-select { max-width: 110px; }
     .auth-card { padding: 24px 16px; }
     .form-section { padding: 16px 14px; }

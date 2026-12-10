@@ -3,7 +3,7 @@
 import { topbar, bindTopbar } from './shared/topo.js'
 import { jaEntrou, entrou, seguir, sair, linkAcesso } from './shared/auth.js'
 import { getSession, updateSession } from './shared/session.js'
-import { userApi, normalizeEmail, GENDERS, ECCLESIASTICAL_ROLES, COUNTRIES } from './user/user.api.js'
+import { userApi, normalizeEmail, GENDERS, ECCLESIASTICAL_ROLES, COUNTRIES, CHURCH } from './user/user.api.js'
 import { onSessionExpired } from './shared/httpClient.js'
 import { escapeHtml, bindPasswordEyes, passwordField, fromDateInput, toDateInput } from './shared/ui.js'
 
@@ -26,8 +26,8 @@ function render(user) {
         <fieldset class="form-section reveal" style="--i:${user ? 4 : 6}">
             <legend>⛪ Igreja</legend>
             <div class="field">
-                <label for="igreja">Igreja *</label>
-                <select class="input" id="igreja" required><option value="">Carregando igrejas...</option></select>
+                <span class="field-label">Igreja</span>
+                <strong>${escapeHtml(CHURCH.name)}</strong>
             </div>
             ${user ? '' : `
                 <div class="field">
@@ -147,7 +147,6 @@ function render(user) {
     }))
     preencherTelefone(user?.phone)
     preencherEndereco(user?.address)
-    carregarIgrejas(user?.churchId)
     bindCep()
 
     function preencherTelefone(phone) {
@@ -167,19 +166,6 @@ function render(user) {
         if (!address) return
         const campos = { cep: 'cep', rua: 'address', numero: 'number', complemento: 'complement', bairro: 'neighborhood', cidade: 'city', estado: 'state' }
         for (const [id, key] of Object.entries(campos)) $(id).value = address[key] ?? ''
-    }
-
-    async function carregarIgrejas(selected) {
-        const select = $('igreja')
-        try {
-            const churches = await userApi.getChurches()
-            churches.sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR'))
-            select.innerHTML = `
-                <option value="">Escolha a sua igreja</option>
-                ${churches.map((c) => `<option value="${c._id}" ${c._id === selected ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}`
-        } catch {
-            select.innerHTML = '<option value="">Não foi possível carregar as igrejas</option>'
-        }
     }
 
     // CEP com 8 números preenche rua, bairro, cidade e estado (ViaCEP, igual ao app)
@@ -219,7 +205,6 @@ function render(user) {
         const phone = value('telefone').replace(/\D/g, '')
         if (!phone) return 'Informe o telefone.'
         if (phone.length < 10) return 'O telefone precisa ter DDD + número (pelo menos 10 números).'
-        if (!value('igreja')) return 'Escolha a sua igreja.'
         if (value('cep').replace(/\D/g, '').length !== 8) return 'Informe o CEP com 8 números.'
         for (const [id, nome] of [['rua', 'a rua'], ['bairro', 'o bairro'], ['cidade', 'a cidade'], ['estado', 'o estado']]) {
             if (!value(id)) return `Informe ${nome}.`
@@ -243,7 +228,7 @@ function render(user) {
             birthdate: value('nascimento') ? fromDateInput(value('nascimento')) : undefined,
             baptized: $('batizado').checked,
             phone: phone ? `${ddi}${phone}` : undefined,
-            churchId: value('igreja'),
+            churchId: CHURCH.id,
             address: {
                 cep: vazio(value('cep')),
                 address: vazio(value('rua')),
