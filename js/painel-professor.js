@@ -29,7 +29,7 @@ function renderProfessor(main, me) {
     let tests = [] // Testes dos Dons (contam no total, junto com as aulas)
     let tab = 'alunos' // 'alunos' | 'membros'
     let search = ''
-    let filter = 'todos' // 'todos' | 'concluiram' | 'andamento' | 'nao-comecou'
+    let filter = 'todos' // 'todos' | 'concluiram' | 'andamento' | 'nao-comecou' | 'batizados' | 'nao-batizados'
 
     main.innerHTML = `
         <div class="card report" id="relatorio" aria-label="Totais"></div>
@@ -183,7 +183,9 @@ function renderProfessor(main, me) {
             ${button('todos', group.length, 'Todos')}
             ${button('concluiram', finished, 'Concluíram tudo')}
             ${button('andamento', group.length - finished - notStarted, 'Em andamento')}
-            ${button('nao-comecou', notStarted, 'Não começaram')}`
+            ${button('nao-comecou', notStarted, 'Não começaram')}
+            ${button('batizados', group.filter((u) => u.baptized).length, 'Batizados')}
+            ${button('nao-batizados', group.filter((u) => !u.baptized).length, 'Não batizados')}`
     }
 
     function drawAll() {
@@ -204,6 +206,8 @@ function renderProfessor(main, me) {
             .filter((u) => (tab === 'membros' ? u.member : !u.member))
             .filter((u) => {
                 if (filter === 'todos') return true
+                if (filter === 'batizados') return Boolean(u.baptized)
+                if (filter === 'nao-batizados') return !u.baptized
                 const { done } = journey(u)
                 if (filter === 'concluiram') return finishedAll(u)
                 return filter === 'andamento' ? done > 0 && !finishedAll(u) : done === 0

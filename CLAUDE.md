@@ -10,6 +10,12 @@ Sem framework, sem bundler, sem `package.json`: só HTML + CSS puro.
 - `pages/<nome>.html` + `css/<nome>.css` — uma página por passo/assunto, sempre em pares (cada página tem seu próprio CSS, exceto as de QR Code, que dividem `css/qrcode.css`).
 - `img/` — logo e assets.
 
+## App parado (decidido em 2026-12-10)
+
+O aplicativo (`raraapp`) está **paralisado até segunda ordem**: não atualizar, não corrigir e não espelhar mudanças nele. O trabalho é só no **site (`rarario`)** e no **backend (`rara-backend`)**. As menções ao app abaixo servem apenas de referência de comportamento.
+
+Está nos planos um backend novo na Vercel, só com o que o site usa: levantamento em `../rara-backend/docs/levantamento-site.md`. Rota nova usada pelo site entra nessa lista.
+
 ## Padrão de cada página de passo
 
 Toda página nova segue o molde de `pages/curadaalma.html` / `css/curadaalma.css`:
